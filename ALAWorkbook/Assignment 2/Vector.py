@@ -2,7 +2,8 @@
 import sys
 from dataclasses import dataclass
 from typing import Self
-
+import math
+import random
 
 """
 A custom vector class implementation for educational purposes.
@@ -27,24 +28,36 @@ class Vec:
             raise TypeError(f"Expected Vec: {type(t)}")
         if len(self.elements) != len(t):
             raise TypeError(f"Type error - vectors must be of same dimensions")
-
         return Vec([round(x + y, 5) for x, y in zip(self.elements, t.elements)])
 
 
     def __rmul__(self, scalar: int | float) -> Self:
         if not isinstance(scalar, (int, float)):
             raise TypeError(f"Vector multiplication with invalid type: {type(scalar)}")
-        #
         return Vec([round(x * scalar, 5) for x in self.elements])
 
     def __imul__(self, scalar: int | float) -> Self:
+        #Tuples cannot be inplace multiplied so function just returns another value, assignment will simply overwrite
         if not isinstance(scalar, (int, float)):
             raise TypeError(f"Vector multiplication with invalid type: {type(scalar)}")
-
-        for i, val in enumerate(self.elements):
-            self.elements[i] = round(val * scalar, 5)
-        #
         return Vec(round(x * scalar, 5) for x in self.elements)
+
+    def mean(self) -> int | float:
+        #Return the arithmetic mean of the vector entries.
+        if not self.elements:
+            raise ValueError("Vector is blank")
+        return sum(self.elements) / len(self.elements)
+
+    def demean(self) -> Self:
+        #Return a new vector whose entries have the original vector's mean subtracted from them.
+        mean = self.mean()
+        return Vec(round(x - mean, 5) for x in self.elements) if mean else None
+
+    def std(self) -> float:
+        #Return the standard deviation.
+        demeaned = self.demean()
+        squared_deviations = [ deviation ** 2 for deviation in demeaned.elements ]
+        return math.sqrt(sum(squared_deviations) / len(squared_deviations))
 
     def __repr__(self) -> str:
         return repr(self.elements)
@@ -53,36 +66,59 @@ class Vec:
         return len(self.elements)
 
     def __sub__(self, t: Self) -> Self:
-        raise RuntimeError("vec subtraction unimplemented")
+        if not isinstance(t, Vec):
+            raise TypeError(f"Expected Vec: {type(t)}")
+        if len(self.elements) != len(t.elements):
+            raise TypeError("Type error - vectors must be of same dimensions")
+        return Vec(round(x - y, 5)for x, y in zip(self.elements, t.elements))
 
     def __neg__(self) -> Self:
-        raise RuntimeError("vec negation unimplemented")
+        return Vec(round(-x, 5) for x in self.elements)
 
     def __radd__(self, other):
-        raise RuntimeError("vec _radd_ unimplemented")
+        if isinstance(other, (int, float)) and other == 0:
+            return self
+        if not isinstance(other, Vec):
+            raise TypeError(f"Expected Vec: {type(other)}")
+        return other + self
 
     def __iadd__(self, other):
-        raise RuntimeError("vec _iadd_ unimplemented")
+        # Vec is immutable, so return a new vector.
+        return self + other
+
 
     # return a vector of @n zeroes. precondition: @n > 0
     @staticmethod
-    def zeros(n: int) -> Self:
-        raise RuntimeError("zeros unimpleented")
+    def zeros(vecsize: int) -> Self:
+        if not isinstance(vecsize, int):
+            raise TypeError("Value must be an integer")
+        if vecsize <= 0:
+            raise ValueError("Value must be greater than 0")
+        return Vec(0 for _ in range(vecsize))
 
     # return a vector of @n. precondition: @n > 0
     @staticmethod
-    def ones(n: int) -> Self:
-        raise RuntimeError("ones unimpleented")
+    def ones(vecsize: int) -> Self:
+        if not isinstance(vecsize, int):
+            raise TypeError("Value must be an integer")
+        if vecsize <= 0:
+            raise ValueError("Value must be greater than 0")
+
+        return Vec(1 for _ in range(vecsize))
 
     # return a vector of @n uniformly distributed numbers in [0, 1]. precondition: @n > 0
     @staticmethod
-    def uniform(n: int) -> Self:
-        raise RuntimeError("random unimpleented")
+    def uniform(vecsize: int) -> Self:
+        if not isinstance(vecsize, int):
+            raise TypeError("n must be an integer")
+        if vecsize <= 0:
+            raise ValueError("n must be greater than 0")
+        return Vec(random.uniform(0, 1) for _ in range(vecsize))
 
     # Calculates the Euclidean norm (L2 norm) of the vector.
     # sqrt(e[0]^2 + e[1]^2 + e[2]^2 + ... + e[n-1]^2)
     def norm(self) -> float:
-        raise RuntimeError("norm unimpleented")
+        return math.sqrt(sum(x ** 2 for x in self.elements))
 
 
 """
@@ -115,3 +151,4 @@ if __name__ == "__main__":
     v2 = v1 + v3
     print(v1 + v3)
     #print(-(v1 + v3))
+
