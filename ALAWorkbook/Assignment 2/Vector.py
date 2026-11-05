@@ -120,7 +120,11 @@ class Vec:
     def norm(self) -> float:
         return math.sqrt(sum(x ** 2 for x in self.elements))
 
-
+    def cosine_similarity(self, other):
+            n1, n2 = self.norm(), other.norm()
+            if n1 == 0.0 or n2 == 0.0:
+                raise ValueError("Cosine similarity undefined for a zero vector.")
+            return self.dot(other) / (n1 * n2)
 """
 (1) Understand the basic design of the vector abstraction. Review the implementation.
 (2) Document each function.

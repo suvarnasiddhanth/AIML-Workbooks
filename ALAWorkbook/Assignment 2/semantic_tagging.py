@@ -9,41 +9,134 @@ Requires: numpy, gensim  (pip install numpy gensim)
 import math
 import string
 import sys
-
+from dataclasses import dataclass
+import random
 import numpy as np
-
+from typing_extensions import Self 
 
 # ----------------------------------------------------------------------
 # Vector class
 # ----------------------------------------------------------------------
-# NOTE: This is a stand-in so the file runs on its own. Replace this class
-# with your own tuple-based Vector class from the earlier lab (e.g.
-# `from vector import Vector`). It must support Vector(iterable) and
-# .cosine_similarity(other).
+
+"""@dataclass(frozen=True)"""
 class Vector:
-    def __init__(self, components):
-        self.components = tuple(float(c) for c in components)
+    elements: tuple[int | float, ...] = ()
+    def __init__(self, src=None) -> Self:
+        if src is None:
+            self.elements = ()
+        else:
+            elements = tuple(src)
+            for x in elements:
+                if not isinstance(x, (int, float)):
+                    raise TypeError(f"Scalar must be a number: {type(x)}")
+            self.elements = elements
+        object.__setattr__(self, "elements", elements)
 
-    def __len__(self):
-        return len(self.components)
+    def __add__(self, t: Self) -> Self:
+        if not isinstance(t, Vector):
+            raise TypeError(f"Expected Vec: {type(t)}")
+        if len(self.elements) != len(t):
+            raise TypeError(f"Type error - vectors must be of same dimensions")
+        return Vector([round(x + y, 5) for x, y in zip(self.elements, t.elements)])
 
-    def add(self, other):
-        return Vector(a + b for a, b in zip(self.components, other.components))
 
-    def scale(self, c):
-        return Vector(c * a for a in self.components)
+    def __rmul__(self, scalar: int | float) -> Self:
+        if not isinstance(scalar, (int, float)):
+            raise TypeError(f"Vector multiplication with invalid type: {type(scalar)}")
+        return Vector([round(x * scalar, 5) for x in self.elements])
+
+    def __imul__(self, scalar: int | float) -> Self:
+        #Tuples cannot be inplace multiplied so function just returns another value, assignment will simply overwrite
+        if not isinstance(scalar, (int, float)):
+            raise TypeError(f"Vector multiplication with invalid type: {type(scalar)}")
+        return Vector(round(x * scalar, 5) for x in self.elements)
+
+    def mean(self) -> int | float:
+        #Return the arithmetic mean of the vector entries.
+        if not self.elements:
+            raise ValueError("Vector is blank")
+        return sum(self.elements) / len(self.elements)
+
+    def demean(self) -> Self:
+        #Return a new vector whose entries have the original vector's mean subtracted from them.
+        mean = self.mean()
+        return Vector(round(x - mean, 5) for x in self.elements) if mean else None
+
+    def std(self) -> float:
+        #Return the standard deviation.
+        demeaned = self.demean()
+        squared_deviations = [ deviation ** 2 for deviation in demeaned.elements ]
+        return math.sqrt(sum(squared_deviations) / len(squared_deviations))
+
+    def __repr__(self) -> str:
+        return repr(self.elements)
+
+    def __len__(self) -> int:
+        return len(self.elements)
+
+    def __sub__(self, t: Self) -> Self:
+        if not isinstance(t, Vector):
+            raise TypeError(f"Expected Vec: {type(t)}")
+        if len(self.elements) != len(t.elements):
+            raise TypeError("Type error - vectors must be of same dimensions")
+        return Vector(round(x - y, 5)for x, y in zip(self.elements, t.elements))
+
+    def __neg__(self) -> Self:
+        return Vector(round(-x, 5) for x in self.elements)
+
+    def __radd__(self, other):
+        if isinstance(other, (int, float)) and other == 0:
+            return self
+        if not isinstance(other, Vector):
+            raise TypeError(f"Expected Vec: {type(other)}")
+        return other + self
+
+    def __iadd__(self, other):
+        # Vec is immutable, so return a new vector.
+        return self + other
+
+
+    # return a vector of @n zeroes. precondition: @n > 0
+    @staticmethod
+    def zeros(vecsize: int) -> Self:
+        if not isinstance(vecsize, int):
+            raise TypeError("Value must be an integer")
+        if vecsize <= 0:
+            raise ValueError("Value must be greater than 0")
+        return Vector(0 for _ in range(vecsize))
+
+    # return a vector of @n. precondition: @n > 0
+    @staticmethod
+    def ones(vecsize: int) -> Self:
+        if not isinstance(vecsize, int):
+            raise TypeError("Value must be an integer")
+        if vecsize <= 0:
+            raise ValueError("Value must be greater than 0")
+
+        return Vector(1 for _ in range(vecsize))
+
+    # return a vector of @n uniformly distributed numbers in [0, 1]. precondition: @n > 0
+    @staticmethod
+    def uniform(vecsize: int) -> Self:
+        if not isinstance(vecsize, int):
+            raise TypeError("n must be an integer")
+        if vecsize <= 0:
+            raise ValueError("n must be greater than 0")
+        return Vector(random.uniform(0, 1) for _ in range(vecsize))
 
     def dot(self, other):
-        return sum(a * b for a, b in zip(self.components, other.components))
+        return sum(a * b for a, b in zip(self.elements, other.elements))
 
-    def norm(self):
-        return math.sqrt(self.dot(self))
+    # Calculates the Euclidean norm (L2 norm) of the vector.
+    # sqrt(e[0]^2 + e[1]^2 + e[2]^2 + ... + e[n-1]^2)
+    def norm(self) -> float:
+        return math.sqrt(sum(x ** 2 for x in self.elements))
 
     def cosine_similarity(self, other):
-        n1, n2 = self.norm(), other.norm()
-        if n1 == 0.0 or n2 == 0.0:
-            raise ValueError("Cosine similarity undefined for a zero vector.")
-        return self.dot(other) / (n1 * n2)
+            n1, n2 = self.norm(), other.norm()
+            if n1 == 0.0 or n2 == 0.0:
+                raise ValueError("Cosine similarity undefined for a zero vector.")
+            return self.dot(other) / (n1 * n2)
 
 
 # ----------------------------------------------------------------------
@@ -84,7 +177,7 @@ DIM = 50
 # Path to the plain-text file (<= 400 words of Manipal University text
 # collected from LinkedIn posts; cite sources separately).
 # ----------------------------------------------------------------------
-TEXT_FILE = "manipal_linkedin.txt"   # <-- change to your file name
+TEXT_FILE = "input_text.txt"   # <-- change to your file name
 
 
 # ----------------------------------------------------------------------
@@ -96,6 +189,7 @@ def preprocess(text, stopwords=STOPWORDS):
     lowercasing, punctuation removal, splitting, stopword removal and the
     length filter (len <= 2 removed), in original order, repeats kept.
     """
+    print("Preprocessing started")
     n_raw = len(text.split())
     text = text.lower()
     # remove punctuation (this also strips '#' from hashtags and '@')
@@ -135,6 +229,7 @@ def build_text_matrix(model, tokens):
     Returns (in_vocab_tokens, oov_tokens, W). Order and repetitions of
     in-vocabulary tokens are preserved; W has shape (n, 50).
     """
+    print("Text matric building started.")
     in_vocab_tokens = []
     oov_tokens = []
     for t in tokens:
@@ -205,7 +300,6 @@ def main():
     model = api.load(GLOVE_NAME)
 
     # ---- Load input text (Part B) ----
-    # >>> The text file is read here. Put your LinkedIn text in TEXT_FILE. <<<
     with open(TEXT_FILE, "r", encoding="utf-8") as f:
         text = f.read()
 
